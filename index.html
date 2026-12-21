@@ -113,6 +113,8 @@ html[lang=en] body{font-family:system-ui,'Segoe UI',Roboto,Arial,sans-serif}
       <b data-i="addHandout"></b>
       <input id="nTitle" data-p="hTitle">
       <input id="nPages" type="number" min="1" data-p="hPages">
+      <input id="nTitleK" placeholder="ناونیشان بە کوردی (ئارەزوومەندانە)">
+      <input id="nTitleE" placeholder="English title (optional)">
       <input id="nFile" type="file" accept=".pdf">
       <button class="btn" id="addBtn" data-i="add" style="margin-top:8px"></button>
     </div>
@@ -150,6 +152,7 @@ html[lang=en] body{font-family:system-ui,'Segoe UI',Roboto,Arial,sans-serif}
   <div class="seg"><button data-l="ar">العربية</button><button data-l="ckb">کوردی</button><button data-l="en">English</button></div>
   <h3 data-i="theme" style="font-size:14px;color:var(--muted)"></h3>
   <div class="seg"><button data-t="light" id="bL"></button><button data-t="dark" id="bD"></button></div>
+  <div id="admSec" class="hide"><button class="btn ghost" id="admOpen" style="width:100%"></button><div id="admBox" class="hide" style="margin-top:8px"><input id="admCode" type="password" autocomplete="off" data-p="codePh" style="width:100%;font:inherit;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)"><button class="btn" id="admGo" data-i="enter" style="margin-top:6px;width:100%"></button></div></div>
 </div>
 
 <script src="handouts.js"></script>
@@ -355,8 +358,48 @@ window.addEventListener('scroll',sc,{passive:true});sc();
 T.ar.assistant='البحث في الملازم';T.ckb.assistant='گەڕان لە مەلزەمەکان';T.en.assistant='Search handouts';
 T.ar.askHint='اكتب كلمة أو سؤالًا وأدلّك على الملزمة المناسبة.';T.ckb.askHint='وشەیەک یان پرسیارێک بنووسە و ڕێنماییت دەکەم بۆ مەلزەمەی گونجاو.';T.en.askHint='Type a word or a question and I will point you to the right handout.';
 T.ar.send='بحث';T.ckb.send='گەڕان';T.en.send='Search';
-var admin2=false;function delH(){}
-if(typeof HANDOUTS!=='undefined')HANDOUTS.forEach(function(h,i){var sj=data.filter(function(z){return z.k===h.sub})[0];if(sj)sj.h.push({k:'f'+i,t:h.t,p:h.p||0,a:h.drive?'https://drive.google.com/file/d/'+h.drive+'/preview':h.file,d:h.drive?'https://drive.google.com/uc?export=download&id='+h.drive:null})});
+var admin2=false,admCode='',ADM_ON=typeof ADMIN_URL!=='undefined'&&!!ADMIN_URL;
+function addT(k,a,c,e){T.ar[k]=a;T.ckb[k]=c;T.en[k]=e}
+addT('adminLogin','🔑 دخول المشرف','🔑 چوونەژوورەوەی بەڕێوەبەر','🔑 Admin login');
+addT('logout','🚪 خروج المشرف','🚪 دەرچوونی بەڕێوەبەر','🚪 Admin logout');
+addT('codePh','رمز المشرف','کۆدی بەڕێوەبەر','Admin code');
+addT('enter','دخول','چوونەژوورەوە','Enter');
+addT('codeBad','الرمز غير صحيح','کۆدەکە هەڵەیە','Incorrect code');
+addT('locked','محاولات خاطئة كثيرة، انتظر 15 دقيقة','هەوڵی هەڵەی زۆر، ١٥ خولەک چاوەڕێ بکە','Too many wrong attempts, wait 15 minutes');
+addT('netErr','تعذر الاتصال بالخادم','پەیوەندی بە سێرڤەرەوە نەکرا','Could not reach the server');
+addT('uploading','جاري رفع الملزمة...','خەریکی بارکردنی مەلزەمەکەیە...','Uploading the handout...');
+addT('tooBig','الملف أكبر من 12 ميغابايت','فایلەکە لە ١٢ مێگابایت گەورەترە','The file is larger than 12 MB');
+addT('onlyPdf','اختر ملف PDF','فایلی PDF هەڵبژێرە','Choose a PDF file');
+function errMsg(r){var e=r&&r.error;return e==='bad'?tx('codeBad'):e==='locked'?tx('locked'):e==='net'?tx('netErr'):e==='toobig'?tx('tooBig'):e==='notpdf'||e==='nofile'?tx('onlyPdf'):tx('errG')+(e?' ['+e+']':'')}
+async function api(b){try{var r=await fetch(ADMIN_URL,{method:'POST',body:JSON.stringify(Object.assign({code:admCode},b))});return await r.json()}catch(e){return {ok:false,error:'net'}}}
+function updAdm(){$('admSec').classList.toggle('hide',!ADM_ON);$('admOpen').textContent=admin2?tx('logout'):tx('adminLogin');$('adminBtn').classList.toggle('hide',!admin2);if(!admin2)$('adminBox').classList.add('hide');if(cur!==null)render()}
+var _al=applyLang;applyLang=function(){_al();updAdm()};
+$('admOpen').onclick=function(){if(admin2){admin2=false;admCode='';updAdm()}else $('admBox').classList.toggle('hide')};
+$('admGo').onclick=async function(){admCode=$('admCode').value;$('admGo').disabled=true;var r=await api({action:'check'});$('admGo').disabled=false;if(r.ok){admin2=true;$('admCode').value='';$('admBox').classList.add('hide');$('set').classList.add('hide');updAdm()}else{admCode='';toast(errMsg(r))}};
+$('admCode').onkeydown=function(e){if(e.key==='Enter')$('admGo').click()};
+async function delH(x){var r=await api({action:'delete',id:x.id});if(r.ok){data.forEach(function(sj){sj.h=sj.h.filter(function(z){return z!==x})});home();if(cur!==null)render()}else toast(errMsg(r))}
+$('addBtn').onclick=async function(){
+ var ti=$('nTitle').value.trim(),f=$('nFile').files[0];
+ if(!ti){toast(tx('needTitle'));return}
+ if(!f||!/\.pdf$/i.test(f.name)){toast(tx('onlyPdf'));return}
+ if(f.size>12*1024*1024){toast(tx('tooBig'));return}
+ $('addBtn').disabled=true;toast(tx('uploading'));
+ var b64;try{b64=await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(',')[1])};fr.onerror=rej;fr.readAsDataURL(f)})}catch(e){$('addBtn').disabled=false;toast(tx('errG'));return}
+ var tk=$('nTitleK').value.trim(),te=$('nTitleE').value.trim(),pg=parseInt($('nPages').value)||0;
+ var r=await api({action:'add',subject:data[cur].k,title_ar:ti,title_ckb:tk,title_en:te,pages:pg,fileData:b64});
+ $('addBtn').disabled=false;
+ if(!r.ok){toast(errMsg(r));return}
+ addH([{sub:data[cur].k,t:{ar:ti,ckb:tk||ti,en:te||ti},p:pg,drive:r.id,rem:true}],3000+data[cur].h.length);
+ ['nTitle','nTitleK','nTitleE','nPages','nFile'].forEach(function(i){$(i).value=''});
+ render();home();toast(tx('added'))};
+function addH(list,off){list.forEach(function(h,i){var sj=data.filter(function(z){return z.k===h.sub})[0];if(sj)sj.h.push({k:'f'+(off+i),t:h.t,p:h.p||0,id:h.rem?h.drive:null,a:h.drive?'https://drive.google.com/file/d/'+h.drive+'/preview':h.file,d:h.drive?'https://drive.google.com/uc?export=download&id='+h.drive:null})})}
+function csvRows(t){var r=[],row=[],f='',q=false;for(var i=0;i<t.length;i++){var c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);r.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);r.push(row)}return r}
+function subjKey(v){v=(v||'').trim().toLowerCase();var k=null;data.forEach(function(sj){if(sj.k===v)k=sj.k;Object.keys(T).forEach(function(l){if((T[l].s[sj.k]||'').toLowerCase()===v)k=sj.k})});return k}
+function fileId(v){v=(v||'').trim();var m=v.match(/\/d\/([\w-]+)/)||v.match(/[?&]id=([\w-]+)/);return m?m[1]:v}
+addH(typeof HANDOUTS!=='undefined'?HANDOUTS:[],0);
+function loadRows(rows){var list=[];rows.forEach(function(c){var k=subjKey(c[0]),ti=String(c[1]||'').trim();if(!k||!ti)return;list.push({sub:k,t:{ar:ti,ckb:String(c[2]||'').trim()||ti,en:String(c[3]||'').trim()||ti},p:parseInt(c[4])||0,drive:fileId(String(c[5]||''))||null,rem:true})});addH(list,1000);home();if(cur!==null&&!$('subject').classList.contains('hide'))render()}
+var LIST=(typeof SHEET_URL!=='undefined'&&SHEET_URL)?SHEET_URL:(ADM_ON?ADMIN_URL+'?action=list':'');
+if(LIST){fetch(LIST).then(function(r){return r.text()}).then(function(t){var rows;try{rows=JSON.parse(t).rows||[]}catch(e){rows=csvRows(t).slice(1)}loadRows(rows)}).catch(function(){})}
 setTheme(theme);applyLang();
 </script>
 </body>
